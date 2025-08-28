@@ -1,0 +1,23 @@
+# Arquivos e pastas a ignorar
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+music_analyzer_env/
+*.egg-info/
+dist/
+build/
+*.log
+# deixar diretórios input/ e output disponíveis para LFS (negativas)
+!input/
+!input/*.wav
+!input/*.mp3
+!input/*.flac
+!output/
+!output/**
+*.db
+.env
+// ...existing code...

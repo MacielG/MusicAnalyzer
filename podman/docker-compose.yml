@@ -1,0 +1,45 @@
+version: '3.8'
+services:
+  version: '3.8'
+  services:
+    api:
+      build:
+        context: ..
+        dockerfile: podman/Dockerfile
+      ports:
+        - "8000:8000"
+      environment:
+        DATABASE_URL: "postgresql://music_analyzer_user:music123@db:5432/music_analyzer"
+        REDIS_URL: "redis://redis:6379/0"
+      depends_on:
+        - db
+        - redis
+      volumes:
+        - ../input:/app/input
+        - ../output:/app/output
+    db:
+      image: docker.io/library/postgres:15
+      environment:
+        POSTGRES_USER: music_analyzer_user
+        POSTGRES_PASSWORD: music123
+        POSTGRES_DB: music_analyzer
+      volumes:
+        - pgdata:/var/lib/postgresql/data
+    redis:
+      image: docker.io/library/redis:7
+    worker:
+      build:
+        context: ..
+        dockerfile: podman/Dockerfile
+      command: celery -A src.tasks.audio_tasks worker --loglevel=info
+      environment:
+        DATABASE_URL: "postgresql://music_analyzer_user:music123@db:5432/music_analyzer"
+        REDIS_URL: "redis://redis:6379/0"
+      depends_on:
+        - db
+        - redis
+      volumes:
+        - ../input:/app/input
+        - ../output:/app/output
+  volumes:
+    pgdata:
