@@ -20,4 +20,5 @@ build/
 !output/**
 *.db
 .env
-// ...existing code...
+.coverage
+.coverage.*
