@@ -111,9 +111,13 @@ def gerar_tablatura(notas):
 def montar_arranjo(melodia, grade, bpm=100, formula='4/4'):
     """Monta a partitura (music21): parte da melodia com os acordes da grade
     marcados no tempo. Exportavel em MusicXML por quem chama."""
+    from music21 import metadata as _md
     sc = stream.Score()
+    sc.metadata = _md.Metadata(title='Arranjo - MusicAnalyzer', composer='MusicAnalyzer (arranjo automatico)')
     sc.insert(0, m21tempo.MetronomeMark(number=bpm))
     parte = stream.Part()
+    parte.partName = 'Melodia'
+    parte.partAbbreviation = 'Mel.'
     parte.insert(0, meter.TimeSignature(formula))
     for g in grade:
         cs = harmony.ChordSymbol(g['acorde']) if g['acorde'] else note.Rest(quarterLength=0)
