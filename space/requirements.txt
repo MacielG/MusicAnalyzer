@@ -1,2 +1,5 @@
-gradio
-music21
+gradio==6.34.0
+music21==9.9.2
+basic-pitch==0.4.0
+soundfile==0.14.0
+numpy==1.26.4
