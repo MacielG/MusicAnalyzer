@@ -21,3 +21,21 @@ def test_tablatura_com_ritmo():
 def test_simbolo_acorde():
     assert _simbolo_acorde({0, 4, 7}, [48]) == 'C'
     assert _simbolo_acorde({9, 0, 4}, [45]) == 'Am'
+
+from src.core.arranjo import analisar_lrc, buscar_letra_lrclib, transcrever_groq
+
+def test_analisar_lrc_vira_segmentos():
+    lrc = "[00:01.00]linha um teste\n[00:03.00]outra linha"
+    segs = analisar_lrc(lrc, bpm=60)
+    assert len(segs) == 2 and segs[0]['palavras'][0]['texto'] == 'linha'
+    assert abs(segs[0]['palavras'][0]['inicio'] - 1.0) < 0.01
+
+def test_lrclib_sem_resultado_devolve_none():
+    assert buscar_letra_lrclib('X', 'Y', http_get=lambda url: None) is None
+    r = buscar_letra_lrclib('X', 'Y', http_get=lambda url: {'syncedLyrics': '[00:01.00]oi', 'plainLyrics': 'oi', 'instrumental': False})
+    assert r['fonte'] == 'LRCLIB' and r['sincronizada'] is True
+
+def test_groq_sem_chave_devolve_none():
+    import os
+    os.environ.pop('GROQ_API_KEY', None)
+    assert transcrever_groq('/tmp/x.wav') is None  # pendente, nunca inventada

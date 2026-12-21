@@ -124,3 +124,73 @@ def montar_arranjo(melodia, grade, bpm=100, formula='4/4'):
         parte.insert(n['inicio'], nn)
     sc.insert(0, parte)
     return sc
+
+
+# ---------- LETRA: fontes reais, nunca invencao ----------
+import re as _re
+
+def analisar_lrc(texto_lrc, bpm=100):
+    """Converte letra sincronizada (formato LRC) em segmentos com palavras e
+    tempos em BEATS (via BPM). A duracao de cada linha vai ate a proxima;
+    as palavras dividem a linha em partes iguais - aproximacao DECLARADA."""
+    linhas = []
+    for m in _re.finditer(r'\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)', texto_lrc or ''):
+        t = int(m.group(1)) * 60 + float(m.group(2))
+        linhas.append((t, m.group(3).strip()))
+    linhas = [(t, txt) for t, txt in linhas if txt]
+    segs = []
+    for i, (t, txt) in enumerate(linhas):
+        fim = linhas[i + 1][0] if i + 1 < len(linhas) else t + 4 * 60 / bpm
+        palavras_txt = txt.split()
+        passo = (fim - t) / max(len(palavras_txt), 1)
+        palavras = [{'texto': w, 'inicio': (t + j * passo) * bpm / 60, 'fim': (t + (j + 1) * passo) * bpm / 60}
+                    for j, w in enumerate(palavras_txt)]
+        segs.append({'inicio_beat': t * bpm / 60, 'palavras': palavras})
+    return segs
+
+def buscar_letra_lrclib(artista, titulo, duracao_s=None, http_get=None):
+    """Busca letra na LRCLIB (base aberta, sem chave). Devolve os segmentos
+    sincronizados ou None (sem letra encontrada -> trecho fica pendente)."""
+    import json as _json, urllib.request as _u, urllib.parse as _up
+    params = {'artist_name': artista, 'track_name': titulo}
+    if duracao_s: params['duration'] = int(duracao_s)
+    url = 'https://lrclib.net/api/get?' + _up.urlencode(params)
+    try:
+        if http_get is not None:
+            dados = http_get(url)
+        else:
+            req = _u.Request(url, headers={'User-Agent': 'MusicAnalyzer (github.com/MacielG/MusicAnalyzer)'})
+            with _u.urlopen(req, timeout=15) as r: dados = _json.loads(r.read().decode())
+    except Exception:
+        return None
+    if not dados or dados.get('instrumental'): return None
+    sinc = dados.get('syncedLyrics')
+    return {'fonte': 'LRCLIB', 'sincronizada': bool(sinc), 'lrc': sinc, 'texto': dados.get('plainLyrics')}
+
+def transcrever_groq(audio_path, bpm=100, api_key=None, http_post=None):
+    """Transcreve o stem vocal via Whisper na Groq (whisper-large-v3) e devolve
+    segmentos com palavras em beats. A chave e de quem executa (variavel
+    GROQ_API_KEY do ambiente de execucao); sem chave ou sem resposta, devolve
+    None - e a letra fica pendente, nunca inventada."""
+    import os as _os, json as _json
+    chave = api_key or _os.environ.get('GROQ_API_KEY')
+    if not chave and http_post is None: return None
+    if http_post is not None:
+        dados = http_post(audio_path, chave)
+    else:
+        import urllib.request as _u
+        # multipart simples via requests quando disponivel no ambiente do usuario
+        try:
+            import requests
+            with open(audio_path, 'rb') as f:
+                r = requests.post('https://api.groq.com/openai/v1/audio/transcriptions',
+                                  headers={'Authorization': f'Bearer {chave}'},
+                                  files={'file': f}, data={'model': 'whisper-large-v3', 'response_format': 'verbose_json',
+                                                           'timestamp_granularities[]': 'word'}, timeout=120)
+            dados = r.json()
+        except Exception:
+            return None
+    palavras = []
+    for w in (dados or {}).get('words', []):
+        palavras.append({'texto': w['word'].strip(), 'inicio': float(w['start']) * bpm / 60, 'fim': float(w['end']) * bpm / 60})
+    return {'fonte': 'Groq Whisper (whisper-large-v3)', 'segmentos': [{'palavras': palavras}] if palavras else []}
